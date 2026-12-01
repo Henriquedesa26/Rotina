@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rotina — Painel Gamificado</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            slatebg: '#090E1A',
+            cardbg: '#111827',
+            cardborder: '#1F2937'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #090E1A;
+      color: #F3F4F6;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .glass-card {
+      background: linear-gradient(180deg, rgba(17, 24, 39, 0.96) 0%, rgba(15, 23, 42, 0.96) 100%);
+      border: 1px solid rgba(55, 65, 81, 0.55);
+    }
+    .tab-btn.active {
+      background-color: rgba(16, 185, 129, 0.16);
+      color: #34D399;
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #090E1A; }
+    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200 pb-20 sm:pb-10">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Confirmation Modal -->
+  <div id="modal-backdrop" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-700">
+      <h3 id="modal-title" class="text-lg font-bold text-white mb-2">Confirmar ação</h3>
+      <p id="modal-desc" class="text-sm text-gray-300 mb-5"></p>
+      <div class="flex justify-end gap-3">
+        <button id="modal-cancel" type="button" class="px-4 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 text-sm font-medium transition">Cancelar</button>
+        <button id="modal-confirm" type="button" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold transition">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-5">
+    <!-- Top Header: Rank, XP, Streak, Coins -->
+    <header class="glass-card rounded-2xl p-4 sm:p-5 mb-5 shadow-lg">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div id="rank-badge" class="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500/25 to-cyan-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
+            <i data-lucide="shield-check" class="w-6 h-6 text-emerald-400"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Rotina</h1>
+              <span id="rank-pill" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Nível 1 · Recruta</span>
+            </div>
+            <p class="text-xs text-gray-400 mt-0.5">Foco diário: estudo, treino, hidratação e disciplina</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
+          <div class="bg-gray-900/80 border border-gray-800 rounded-xl px-3 py-2 text-center">
+            <div class="flex items-center justify-center gap-1 text-amber-400 text-xs font-semibold">
+              <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+              <span>Streak</span>
+            </div>
+            <div id="stat-streak" class="text-base sm:text-lg font-extrabold text-white mt-0.5">0d</div>
+          </div>
+          <div class="bg-gray-900/80 border border-gray-800 rounded-xl px-3 py-2 text-center">
+            <div class="flex items-center justify-center gap-1 text-yellow-400 text-xs font-semibold">
+              <i data-lucide="coins" class="w-3.5 h-3.5"></i>
+              <span>Moedas</span>
+            </div>
+            <div id="stat-coins" class="text-base sm:text-lg font-extrabold text-white mt-0.5">0</div>
+          </div>
+          <div class="bg-gray-900/80 border border-gray-800 rounded-xl px-3 py-2 text-center">
+            <div class="flex items-center justify-center gap-1 text-cyan-400 text-xs font-semibold">
+              <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+              <span>Escudos</span>
+            </div>
+            <div id="stat-shields" class="text-base sm:text-lg font-extrabold text-white mt-0.5">0/3</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- XP Progress Bar -->
+      <div class="mt-4 pt-3.5 border-t border-gray-800/80">
+        <div class="flex items-center justify-between text-xs mb-1.5">
+          <span class="text-gray-300 font-medium">Experiência (XP Total: <strong id="total-xp-text" class="text-white">0</strong>)</span>
+          <span id="xp-next-text" class="text-emerald-400 font-semibold">0 / 500 XP para o próximo nível</span>
+        </div>
+        <div class="w-full h-2.5 bg-gray-900 rounded-full overflow-hidden border border-gray-800">
+          <div id="xp-bar-fill" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-500 rounded-full" style="width: 0%"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex items-center gap-2 overflow-x-auto pb-2 mb-5 no-scrollbar">
+      <button type="button" data-tab="today" class="tab-btn active flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-800 bg-gray-900/70 text-sm font-semibold text-gray-300 hover:text-white whitespace-nowrap transition min-h-[44px]">
+        <i data-lucide="check-square" class="w-4 h-4"></i>
+        <span>Missões do Dia</span>
+      </button>
+      <button type="button" data-tab="stats" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-800 bg-gray-900/70 text-sm font-semibold text-gray-300 hover:text-white whitespace-nowrap transition min-h-[44px]">
+        <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+        <span>Evolução</span>
+      </button>
+      <button type="button" data-tab="store" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-800 bg-gray-900/70 text-sm font-semibold text-gray-300 hover:text-white whitespace-nowrap transition min-h-[44px]">
+        <i data-lucide="trophy" class="w-4 h-4"></i>
+        <span>Loja & Medalhas</span>
+      </button>
+      <button type="button" data-tab="backup" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-800 bg-gray-900/70 text-sm font-semibold text-gray-300 hover:text-white whitespace-nowrap transition min-h-[44px]">
+        <i data-lucide="settings" class="w-4 h-4"></i>
+        <span>Regras & Backup</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: TODAY'S MISSIONS -->
+    <section id="tab-today" class="tab-panel space-y-5">
+      <!-- Date & Mode Controls -->
+      <div class="glass-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <button id="prev-day-btn" type="button" aria-label="Dia anterior" class="p-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 transition min-h-[44px] min-w-[44px] flex items-center justify-center">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <div>
+            <div class="flex items-center gap-2">
+              <input id="date-picker" type="date" class="bg-transparent text-white font-bold text-sm sm:text-base focus:outline-none cursor-pointer" />
+              <span id="day-mode-badge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Dia de Semana</span>
+            </div>
+            <p id="day-subtitle" class="text-xs text-gray-400">8 missões · Meta mínima 75% para manter o streak</p>
+          </div>
+          <button id="next-day-btn" type="button" aria-label="Próximo dia" class="p-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 transition min-h-[44px] min-w-[44px] flex items-center justify-center">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="toggle-mode-btn" type="button" class="px-3.5 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 border border-gray-700 text-xs font-semibold text-gray-200 transition min-h-[44px]">
+            Alternar Modo (Semana/FDS)
+          </button>
+          <button id="today-jump-btn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-semibold text-emerald-300 transition min-h-[44px]">
+            Ir para Hoje
+          </button>
+        </div>
+      </div>
+
+      <!-- Daily Score Banner -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-gray-400">Progresso da Missão Diária</span>
+            <div class="flex items-baseline gap-2.5 mt-0.5">
+              <span id="daily-pct" class="text-2xl sm:text-3xl font-extrabold text-white">0%</span>
+              <span id="daily-count" class="text-sm text-gray-400">0 de 8 concluídas</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="text-right">
+              <div class="text-xs text-gray-400">XP do Dia</div>
+              <div id="daily-xp" class="text-lg font-bold text-emerald-400">+0 XP</div>
+            </div>
+            <button id="claim-day-btn" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-bold transition min-h-[44px] flex items-center gap-1.5">
+              <i data-lucide="award" class="w-4 h-4"></i>
+              <span id="claim-day-label">Consolidar Dia</span>
+            </button>
+          </div>
+        </div>
+        <div class="w-full h-3 bg-gray-900 rounded-full overflow-hidden border border-gray-800">
+          <div id="daily-bar-fill" class="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-300 rounded-full" style="width: 0%"></div>
+        </div>
+        <p id="daily-status-hint" class="text-xs text-gray-400 mt-2.5">Complete pelo menos 75% para manter o streak e ganhar +5 moedas. 100% libera +25% XP bônus e +15 moedas no total.</p>
+      </div>
+
+      <!-- Sunday Weekly Report Banner (shown on Sundays) -->
+      <div id="sunday-report-banner" class="hidden glass-card rounded-2xl p-4 sm:p-5 border border-amber-500/40 bg-amber-950/10"></div>
+
+      <!-- Habits Grid -->
+      <div id="habits-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+    </section>
+
+    <!-- TAB 2: STATS & HISTORY -->
+    <section id="tab-stats" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs text-gray-400">Dias Perfeitos (100%)</div>
+          <div id="kpi-perfect-days" class="text-2xl font-extrabold text-emerald-400 mt-1">0</div>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs text-gray-400">Maior Streak</div>
+          <div id="kpi-best-streak" class="text-2xl font-extrabold text-amber-400 mt-1">0d</div>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs text-gray-400">Horas de Estudo</div>
+          <div id="kpi-study-hours" class="text-2xl font-extrabold text-cyan-400 mt-1">0h</div>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs text-gray-400">Água Registrada</div>
+          <div id="kpi-water-liters" class="text-2xl font-extrabold text-blue-400 mt-1">0L</div>
+        </div>
+      </div>
+
+      <div id="weekly-summary-card" class="glass-card rounded-2xl p-4 sm:p-5"></div>
+
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <h2 class="text-base font-bold text-white mb-1">Consistência — Últimos 14 dias</h2>
+        <p class="text-xs text-gray-400 mb-4">Percentual diário de missões cumpridas (linha tracejada = meta de 75% para streak)</p>
+        <div class="relative h-72">
+          <canvas id="consistency-chart"></canvas>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <h2 class="text-base font-bold text-white mb-3">Desempenho por Hábito (dias registrados)</h2>
+        <div id="habit-breakdown" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: STORE & BADGES -->
+    <section id="tab-store" class="tab-panel hidden space-y-5">
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-white">Loja de Recompensas</h2>
+            <p class="text-xs text-gray-400">Troque suas moedas táticas por folgas e recompensas reais sem culpa</p>
+          </div>
+          <div class="px-3.5 py-2 rounded-xl bg-yellow-500/15 border border-yellow-500/30 text-yellow-300 text-sm font-bold inline-flex items-center gap-1.5 w-fit">
+            <i data-lucide="coins" class="w-4 h-4"></i>
+            <span id="store-coins-balance">0 moedas</span>
+          </div>
+        </div>
+
+        <div id="rewards-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5"></div>
+
+        <!-- Add Custom Reward -->
+        <form id="add-reward-form" class="pt-4 border-t border-gray-800 flex flex-col sm:flex-row gap-2.5">
+          <input id="new-reward-name" type="text" placeholder="Nova recompensa (ex: Cinema no domingo)" class="flex-1 px-3.5 py-2.5 rounded-xl bg-gray-900 border border-gray-700 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500 min-h-[44px]" required />
+          <input id="new-reward-cost" type="number" min="5" max="1000" step="5" placeholder="Custo (moedas)" class="w-full sm:w-36 px-3.5 py-2.5 rounded-xl bg-gray-900 border border-gray-700 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500 min-h-[44px]" required />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition min-h-[44px] whitespace-nowrap">
+            Adicionar
+          </button>
+        </form>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <h2 class="text-base font-bold text-white mb-1">Conquistas & Medalhas</h2>
+        <p class="text-xs text-gray-400 mb-4">Desbloqueadas automaticamente conforme você consolida os dias</p>
+        <div id="badges-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: RULES & BACKUP -->
+    <section id="tab-backup" class="tab-panel hidden space-y-5">
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <h2 class="text-base font-bold text-white">Regras do Sistema (Equilibrado & Eficiente)</h2>
+        <ul class="text-sm text-gray-300 space-y-2 list-disc list-inside">
+          <li><strong>Patentes e Níveis:</strong> Cada 500 XP sobe 1 nível e desbloqueia novas patentes (até Auditor Elite).</li>
+          <li><strong>Streak (Sequência):</strong> Consolide o dia com pelo menos <strong>75%</strong> das missões para manter a sequência e ganhar <strong>+5 moedas</strong>.</li>
+          <li><strong>Dia Perfeito (100%):</strong> Todas as missões concluídas sem deslizes dão <strong>+25% de XP bônus</strong> e <strong>+15 moedas</strong> no total.</li>
+          <li><strong>Penalidade Leve:</strong> Marcar <em>"Furei"</em> em Açúcar Refinado ou Refrigerante desconta <strong>-15 XP</strong> no dia e bloqueia o bônus de 100%, sem apagar sua evolução acumulada.</li>
+          <li><strong>Escudo de Streak:</strong> A cada <strong>7 dias seguidos</strong> você ganha 1 Escudo (máximo 3). Se um dia ficar abaixo de 75% ao consolidar, o escudo protege sua sequência automaticamente.</li>
+        </ul>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div>
+          <h2 class="text-base font-bold text-white">Sincronizar entre Celular, Tablet e PC</h2>
+          <p class="text-xs text-gray-400 mt-0.5">Os dados ficam salvos localmente no navegador deste dispositivo. Use exportar/importar JSON para transferir entre aparelhos.</p>
+        </div>
+
+        <div class="flex flex-wrap gap-2.5">
+          <button id="export-json-btn" type="button" class="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-semibold transition min-h-[44px] flex items-center gap-2">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Baixar Backup (.json)</span>
+          </button>
+          <button id="copy-json-btn" type="button" class="px-4 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 text-sm font-semibold transition min-h-[44px] flex items-center gap-2">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span>Copiar JSON</span>
+          </button>
+          <label class="px-4 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 text-sm font-semibold transition min-h-[44px] flex items-center gap-2 cursor-pointer">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span>Importar Backup (.json)</span>
+            <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="reset-all-btn" type="button" class="px-4 py-2.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 text-rose-300 text-sm font-semibold transition min-h-[44px] flex items-center gap-2 ml-auto">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <span>Zerar Tudo</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'protocolo_0400_gamified_v1';
+
+      const RANKS = [
+        'Recruta', 'Cadete', 'Aspirante', '2º Tenente',
+        '1º Tenente', 'Capitão', 'Major', 'Coronel', 'General', 'Auditor Elite'
+      ];
+
+      const HABITS = [
+        {
+          id: 'wake_4am',
+          name: 'Acordar às 04:00',
+          desc: 'Disciplina matinal no horário alvo',
+          xp: 25,
+          icon: 'alarm-clock',
+          type: 'boolean',
+          weekdayOnly: true
+        },
+        {
+          id: 'study_3h',
+          name: '3h de Estudo',
+          desc: 'Meta líquida diária (blocos de 30m)',
+          xp: 40,
+          icon: 'book-open',
+          type: 'counter',
+          target: 3,
+          step: 0.5,
+          unit: 'h',
+          weekdayOnly: false
+        },
+        {
+          id: 'water_3l',
+          name: '3 Litros de Água',
+          desc: 'Hidratação ao longo do dia (+500ml)',
+          xp: 20,
+          icon: 'droplets',
+          type: 'counter',
+          target: 3,
+          step: 0.5,
+          unit: 'L',
+          weekdayOnly: false
+        },
+        {
+          id: 'workout_1h',
+          name: '1h de Treino',
+          desc: 'Treino físico completo',
+          xp: 25,
+          icon: 'dumbbell',
+          type: 'boolean',
+          weekdayOnly: false
+        },
+        {
+          id: 'stretch_15m',
+          name: '15 min de Alongamento',
+          desc: 'Mobilidade e prevenção',
+          xp: 15,
+          icon: 'activity',
+          type: 'boolean',
+          weekdayOnly: false
+        },
+        {
+          id: 'no_sugar',
+          name: 'Zero Açúcar Refinado',
+          desc: 'Dia limpo sem açúcar adicionado',
+          xp: 20,
+          icon: 'ban',
+          type: 'clean',
+          penalty: 15,
+          weekdayOnly: false
+        },
+        {
+          id: 'no_soda',
+          name: 'Zero Refrigerante',
+          desc: 'Sem consumo de refrigerantes',
+          xp: 15,
+          icon: 'cup-soda',
+          type: 'clean',
+          penalty: 15,
+          weekdayOnly: false
+        },
+        {
+          id: 'eat_fruit',
+          name: 'Consumo de Fruta',
+          desc: 'Pelo menos 1 porção de fruta no dia',
+          xp: 15,
+          icon: 'apple',
+          type: 'boolean',
+          weekdayOnly: false
+        },
+        {
+          id: 'limit_insta',
+          name: 'Instagram até 1h',
+          desc: 'Limite máximo de 1h de uso no dia',
+          xp: 15,
+          icon: 'smartphone',
+          type: 'clean',
+          penalty: 15,
+          weekdayOnly: false
+        },
+        {
+          id: 'limit_tiktok',
+          name: 'TikTok até 30 min',
+          desc: 'Limite máximo de 30 min de uso no dia',
+          xp: 15,
+          icon: 'clock',
+          type: 'clean',
+          penalty: 15,
+          weekdayOnly: false
+        },
+        {
+          id: 'sleep_2230',
+          name: 'Dormir antes das 22:30',
+          desc: 'Descanso para manter o ciclo 04:00',
+          xp: 20,
+          icon: 'moon',
+          type: 'boolean',
+          weekdayOnly: true
+        }
+      ];
+
+      const DEFAULT_REWARDS = [
+        { id: 'rew_1', name: 'Refeição livre ou sobremesa sem culpa', cost: 30 },
+        { id: 'rew_2', name: '1h extra de lazer (série, filme ou game)', cost: 20 },
+        { id: 'rew_3', name: 'Passe livre no fim de semana (almoço especial)', cost: 50 },
+        { id: 'rew_4', name: 'Compra pessoal / mimo planejado', cost: 100 }
+      ];
+
+      const BADGES = [
+        { id: 'first_day', name: 'Primeiro Passo', desc: 'Consolide seu 1º dia com 75%+', icon: 'flag' },
+        { id: 'perfect_1', name: 'Dia Impecável', desc: 'Atinja 100% das missões em um dia', icon: 'sparkles' },
+        { id: 'streak_7', name: 'Semana de Aço', desc: 'Mantenha um streak de 7 dias seguidos', icon: 'flame' },
+        { id: 'study_30h', name: 'Foco Fiscal', desc: 'Acumule 30 horas de estudo registradas', icon: 'graduation-cap' },
+        { id: 'water_30l', name: 'Tanque Cheio', desc: 'Registre 30 litros de água no total', icon: 'droplets' },
+        { id: 'clean_7', name: 'Paladar Blindado', desc: '7 dias sem açúcar e sem refrigerante', icon: 'shield-check' }
+      ];
+
+      function getTodayISO() {
+        const d = new Date();
+        const tzOffset = d.getTimezoneOffset() * 60000;
+        return new Date(d.getTime() - tzOffset).toISOString().slice(0, 10);
+      }
+
+      function isWeekendDate(dateStr) {
+        const parts = dateStr.split('-').map(Number);
+        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+        const day = dt.getDay();
+        return day === 0 || day === 6;
+      }
+
+      function shiftDate(dateStr, delta) {
+        const parts = dateStr.split('-').map(Number);
+        const dt = new Date(parts[0], parts[1] - 1, parts[2] + delta);
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const d = String(dt.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function createDefaultState() {
+        return {
+          totalXp: 0,
+          coins: 0,
+          shields: 0,
+          streak: 0,
+          bestStreak: 0,
+          days: {},
+          rewards: JSON.parse(JSON.stringify(DEFAULT_REWARDS)),
+          unlockedBadges: []
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          return Object.assign(createDefaultState(), parsed);
+        } catch (e) {
+          return createDefaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage quota / sandbox restrictions
+        }
+      }
+
+      let state = loadState();
+      let currentDate = getTodayISO();
+      let activeTab = 'today';
+      let chartInstance = null;
+      let modalCallback = null;
+
+      function ensureDayRecord(dateStr) {
+        if (!state.days[dateStr]) {
+          state.days[dateStr] = {
+            mode: isWeekendDate(dateStr) ? 'weekend' : 'weekday',
+            habits: {},
+            claimed: false,
+            claimedXp: 0,
+            claimedCoins: 0,
+            usedShield: false
+          };
+        }
+        return state.days[dateStr];
+      }
+
+      function getActiveHabitsForDay(dayRec) {
+        return HABITS.filter(h => dayRec.mode === 'weekday' || !h.weekdayOnly);
+      }
+
+      function isHabitDone(habit, val) {
+        if (habit.type === 'counter') return (Number(val) || 0) >= habit.target;
+        if (habit.type === 'clean') return val === true;
+        return val === true;
+      }
+
+      function computeDayMetrics(dateStr) {
+        const dayRec = ensureDayRecord(dateStr);
+        const list = getActiveHabitsForDay(dayRec);
+        let doneCount = 0;
+        let baseXp = 0;
+        let penaltyXp = 0;
+        let hasSlip = false;
+
+        list.forEach(h => {
+          const val = dayRec.habits[h.id];
+          if (h.type === 'counter') {
+            const num = Number(val) || 0;
+            if (num >= h.target) {
+              doneCount++;
+              baseXp += h.xp;
+            } else if (num > 0) {
+              baseXp += Math.round((num / h.target) * h.xp);
+            }
+          } else if (h.type === 'clean') {
+            if (val === true) {
+              doneCount++;
+              baseXp += h.xp;
+            } else if (val === 'slip') {
+              hasSlip = true;
+              penaltyXp += h.penalty || 15;
+            }
+          } else {
+            if (val === true) {
+              doneCount++;
+              baseXp += h.xp;
+            }
+          }
+        });
+
+        const total = list.length;
+        const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+        const isPerfect = doneCount === total && !hasSlip;
+        const bonusXp = isPerfect ? Math.round(baseXp * 0.25) : 0;
+        const netXp = Math.max(0, baseXp + bonusXp - penaltyXp);
+        const coinsEarned = isPerfect ? 15 : (pct >= 75 ? 5 : 0);
+
+        return { doneCount, total, pct, isPerfect, hasSlip, baseXp, bonusXp, penaltyXp, netXp, coinsEarned };
+      }
+
+      function showToast(msg, tone = 'emerald') {
+        const container = document.getElementById('toast-container');
+        const colors = {
+          emerald: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+          amber: 'bg-amber-950/95 border-amber-500/50 text-amber-200',
+          rose: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+          cyan: 'bg-cyan-950/95 border-cyan-500/50 text-cyan-200'
+        };
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-sm font-medium transition-all duration-300 ${colors[tone] || colors.emerald}`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-1');
+          setTimeout(() => el.remove(), 300);
+        }, 2800);
+      }
+
+      function openModal(title, desc, onConfirm) {
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-desc').textContent = desc;
+        modalCallback = onConfirm;
+        const backdrop = document.getElementById('modal-backdrop');
+        backdrop.classList.remove('hidden');
+        backdrop.classList.add('flex');
+      }
+
+      function closeModal() {
+        const backdrop = document.getElementById('modal-backdrop');
+        backdrop.classList.add('hidden');
+        backdrop.classList.remove('flex');
+        modalCallback = null;
+      }
+
+      function evaluateBadges() {
+        const unlocked = new Set(state.unlockedBadges);
+        const claimedDays = Object.entries(state.days).filter(([, d]) => d.claimed);
+        if (claimedDays.some(([dt]) => computeDayMetrics(dt).pct >= 75)) unlocked.add('first_day');
+        if (claimedDays.some(([dt]) => computeDayMetrics(dt).isPerfect)) unlocked.add('perfect_1');
+        if (state.bestStreak >= 7) unlocked.add('streak_7');
+
+        let totalStudy = 0;
+        let totalWater = 0;
+        let cleanDays = 0;
+        Object.values(state.days).forEach(d => {
+          totalStudy += Number(d.habits.study_3h) || 0;
+          totalWater += Number(d.habits.water_3l) || 0;
+          if (d.habits.no_sugar === true && d.habits.no_soda === true) cleanDays++;
+        });
+        if (totalStudy >= 30) unlocked.add('study_30h');
+        if (totalWater >= 30) unlocked.add('water_30l');
+        if (cleanDays >= 7) unlocked.add('clean_7');
+
+        const newlyUnlocked = [...unlocked].filter(id => !state.unlockedBadges.includes(id));
+        state.unlockedBadges = [...unlocked];
+        newlyUnlocked.forEach(id => {
+          const b = BADGES.find(x => x.id === id);
+          if (b) showToast(`Medalha desbloqueada: ${b.name}!`, 'amber');
+        });
+      }
+
+      function renderHeader() {
+        const level = Math.floor(state.totalXp / 500) + 1;
+        const rankName = RANKS[Math.min(level - 1, RANKS.length - 1)];
+        const xpInLevel = state.totalXp % 500;
+        const pct = Math.min(100, Math.round((xpInLevel / 500) * 100));
+
+        document.getElementById('rank-pill').textContent = `Nível ${level} · ${rankName}`;
+        document.getElementById('stat-streak').textContent = `${state.streak}d`;
+        document.getElementById('stat-coins').textContent = String(state.coins);
+        document.getElementById('stat-shields').textContent = `${state.shields}/3`;
+        document.getElementById('total-xp-text').textContent = String(state.totalXp);
+        document.getElementById('xp-next-text').textContent = `${xpInLevel} / 500 XP para o próximo nível`;
+        document.getElementById('xp-bar-fill').style.width = `${pct}%`;
+      }
+
+      function getWeekBounds(dateStr) {
+        const parts = dateStr.split('-').map(Number);
+        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+        const day = dt.getDay(); // 0=Sun..6=Sat
+        const diffToMon = day === 0 ? -6 : 1 - day;
+        const monStr = shiftDate(dateStr, diffToMon);
+        const dates = [];
+        for (let i = 0; i < 7; i++) dates.push(shiftDate(monStr, i));
+        return { monStr, sunStr: dates[6], dates };
+      }
+
+      function computeWeeklySummary(anchorDateStr) {
+        const { monStr, sunStr, dates } = getWeekBounds(anchorDateStr);
+        let pctSum = 0;
+        let recordedDays = 0;
+        let perfectDays = 0;
+        let studyHours = 0;
+        let waterLiters = 0;
+        let weekXp = 0;
+
+        const habitStats = HABITS.map(h => ({
+          id: h.id,
+          name: h.name,
+          hits: 0,
+          applicable: 0
+        }));
+
+        dates.forEach(dt => {
+          const rec = state.days[dt];
+          if (!rec) return;
+          const m = computeDayMetrics(dt);
+          recordedDays++;
+          pctSum += m.pct;
+          if (m.isPerfect) perfectDays++;
+          weekXp += m.netXp;
+          studyHours += Number(rec.habits.study_3h) || 0;
+          waterLiters += Number(rec.habits.water_3l) || 0;
+
+          habitStats.forEach(hs => {
+            const hObj = HABITS.find(x => x.id === hs.id);
+            if (rec.mode === 'weekend' && hObj.weekdayOnly) return;
+            hs.applicable++;
+            if (isHabitDone(hObj, rec.habits[hs.id])) hs.hits++;
+          });
+        });
+
+        const avgPct = recordedDays > 0 ? Math.round(pctSum / recordedDays) : 0;
+        const formatBR = s => s.split('-').reverse().slice(0, 2).join('/');
+        return {
+          rangeLabel: `${formatBR(monStr)} a ${formatBR(sunStr)}`,
+          recordedDays,
+          avgPct,
+          perfectDays,
+          studyHours,
+          waterLiters,
+          weekXp,
+          habitStats
+        };
+      }
+
+      function buildWeeklyReportHtml(anchorDateStr, isSundayHighlight) {
+        const w = computeWeeklySummary(anchorDateStr);
+        const rows = w.habitStats.map(hs => {
+          const pct = hs.applicable > 0 ? Math.round((hs.hits / hs.applicable) * 100) : 0;
+          const barColor = pct >= 80 ? 'bg-emerald-400' : pct >= 50 ? 'bg-cyan-400' : 'bg-rose-400';
+          return `
+            <div class="flex items-center gap-3 text-xs">
+              <span class="w-40 sm:w-48 text-gray-200 font-medium truncate">${hs.name}</span>
+              <div class="flex-1 h-2 bg-gray-800 rounded-full overflow-hidden">
+                <div class="h-full ${barColor} rounded-full" style="width: ${pct}%"></div>
+              </div>
+              <span class="w-16 text-right text-gray-400 font-semibold">${hs.hits}/${hs.applicable} (${pct}%)</span>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <i data-lucide="calendar-check" class="w-4 h-4 text-amber-400"></i>
+                <h2 class="text-base font-bold text-white">${isSundayHighlight ? 'Fechamento de Domingo — Resumo da Semana' : 'Desenvolvimento Semanal'}</h2>
+              </div>
+              <p class="text-xs text-gray-400 mt-0.5">Semana de ${w.rangeLabel} · ${w.recordedDays}/7 dias registrados</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-3 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">Média: ${w.avgPct}%</span>
+              <span class="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold">+${w.weekXp} XP</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
+            <div class="rounded-xl bg-gray-900/70 border border-gray-800 p-2.5">
+              <div class="text-[11px] text-gray-400">Estudo na Semana</div>
+              <div class="text-sm font-extrabold text-cyan-400">${w.studyHours.toFixed(1).replace('.0', '')}h / 21h</div>
+            </div>
+            <div class="rounded-xl bg-gray-900/70 border border-gray-800 p-2.5">
+              <div class="text-[11px] text-gray-400">Água na Semana</div>
+              <div class="text-sm font-extrabold text-blue-400">${w.waterLiters.toFixed(1).replace('.0', '')}L / 21L</div>
+            </div>
+            <div class="rounded-xl bg-gray-900/70 border border-gray-800 p-2.5">
+              <div class="text-[11px] text-gray-400">Dias Perfeitos</div>
+              <div class="text-sm font-extrabold text-emerald-400">${w.perfectDays} / 7</div>
+            </div>
+            <div class="rounded-xl bg-gray-900/70 border border-gray-800 p-2.5">
+              <div class="text-[11px] text-gray-400">Streak Atual</div>
+              <div class="text-sm font-extrabold text-amber-400">${state.streak}d</div>
+            </div>
+          </div>
+          <div class="space-y-2">${rows}</div>
+        `;
+      }
+
+      function renderToday() {
+        const dayRec = ensureDayRecord(currentDate);
+        const metrics = computeDayMetrics(currentDate);
+
+        document.getElementById('date-picker').value = currentDate;
+        const modeBadge = document.getElementById('day-mode-badge');
+        if (dayRec.mode === 'weekday') {
+          modeBadge.textContent = 'Dia de Semana';
+          modeBadge.className = 'px-2.5 py-0.5 text-xs font-semibold rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
+          document.getElementById('day-subtitle').textContent = `${metrics.total} missões · Meta mínima 75% para manter o streak`;
+        } else {
+          modeBadge.textContent = 'Final de Semana';
+          modeBadge.className = 'px-2.5 py-0.5 text-xs font-semibold rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30';
+          document.getElementById('day-subtitle').textContent = `${metrics.total} missões · Horário de sono flexível`;
+        }
+
+        document.getElementById('daily-pct').textContent = `${metrics.pct}%`;
+        document.getElementById('daily-count').textContent = `${metrics.doneCount} de ${metrics.total} concluídas`;
+        document.getElementById('daily-xp').textContent = `+${metrics.netXp} XP`;
+        document.getElementById('daily-bar-fill').style.width = `${metrics.pct}%`;
+
+        const claimBtn = document.getElementById('claim-day-btn');
+        const claimLabel = document.getElementById('claim-day-label');
+        if (dayRec.claimed) {
+          claimBtn.disabled = false;
+          claimBtn.className = 'px-4 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 border border-emerald-500/40 text-emerald-300 text-sm font-bold transition min-h-[44px] flex items-center gap-1.5';
+          claimLabel.textContent = `Dia Consolidado (+${dayRec.claimedXp} XP)`;
+        } else {
+          claimBtn.disabled = false;
+          claimBtn.className = 'px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition min-h-[44px] flex items-center gap-1.5';
+          claimLabel.textContent = 'Consolidar Dia';
+        }
+
+        const hint = document.getElementById('daily-status-hint');
+        if (dayRec.claimed) {
+          hint.textContent = `Dia consolidado com ${dayRec.claimedXp} XP e ${dayRec.claimedCoins} moedas. Você ainda pode ajustar e reconsolidar se necessário.`;
+        } else if (metrics.isPerfect) {
+          hint.textContent = `Dia Perfeito desbloqueado! Clique em "Consolidar Dia" para resgatar +${metrics.netXp} XP (inclui +25% bônus) e +15 moedas.`;
+        } else if (metrics.pct >= 75) {
+          hint.textContent = `Meta de streak atingida (${metrics.pct}%). Falta pouco para o Dia Perfeito de 100%!`;
+        } else {
+          hint.textContent = 'Complete pelo menos 75% para manter o streak e ganhar +5 moedas. 100% libera +25% XP bônus e +15 moedas no total.';
+        }
+
+        const sundayBanner = document.getElementById('sunday-report-banner');
+        const partsDt = currentDate.split('-').map(Number);
+        const isSunday = new Date(partsDt[0], partsDt[1] - 1, partsDt[2]).getDay() === 0;
+        if (isSunday) {
+          sundayBanner.innerHTML = buildWeeklyReportHtml(currentDate, true);
+          sundayBanner.classList.remove('hidden');
+        } else {
+          sundayBanner.classList.add('hidden');
+        }
+
+        const grid = document.getElementById('habits-grid');
+        const list = getActiveHabitsForDay(dayRec);
+        grid.innerHTML = list.map(h => {
+          const val = dayRec.habits[h.id];
+          const done = isHabitDone(h, val);
+          const isSlip = h.type === 'clean' && val === 'slip';
+
+          const cardStyle = done
+            ? 'border-emerald-500/50 bg-emerald-950/20'
+            : isSlip
+              ? 'border-rose-500/50 bg-rose-950/20'
+              : 'border-gray-800 bg-gray-900/60';
+
+          let controlsHtml = '';
+          if (h.type === 'boolean') {
+            controlsHtml = `
+              <button type="button" data-action="toggle-bool" data-id="${h.id}"
+                class="w-full sm:w-auto px-4 py-2.5 rounded-xl text-sm font-semibold transition min-h-[44px] flex items-center justify-center gap-2 ${done ? 'bg-emerald-600 text-white hover:bg-emerald-500' : 'bg-gray-800 text-gray-200 hover:bg-gray-700 border border-gray-700'}">
+                <i data-lucide="${done ? 'check-circle-2' : 'circle'}" class="w-4 h-4"></i>
+                <span>${done ? 'Concluído' : 'Marcar'}</span>
+              </button>
+            `;
+          } else if (h.type === 'counter') {
+            const cur = Number(val) || 0;
+            const barPct = Math.min(100, Math.round((cur / h.target) * 100));
+            controlsHtml = `
+              <div class="w-full space-y-2 mt-2">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-gray-300 font-semibold">${cur}${h.unit} / ${h.target}${h.unit}</span>
+                  <span class="${done ? 'text-emerald-400 font-bold' : 'text-gray-400'}">${barPct}%</span>
+                </div>
+                <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+                  <div class="h-full ${done ? 'bg-emerald-400' : 'bg-cyan-400'} transition-all duration-300" style="width: ${barPct}%"></div>
+                </div>
+                <div class="flex items-center gap-2 pt-1">
+                  <button type="button" data-action="step-dec" data-id="${h.id}" class="px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 text-xs font-bold min-h-[40px]">-${h.step}${h.unit}</button>
+                  <button type="button" data-action="step-inc" data-id="${h.id}" class="flex-1 px-3 py-2 rounded-xl bg-cyan-600/25 hover:bg-cyan-600/40 border border-cyan-500/40 text-cyan-200 text-xs font-bold min-h-[40px]">+${h.step}${h.unit}</button>
+                  <button type="button" data-action="step-max" data-id="${h.id}" class="px-3 py-2 rounded-xl ${done ? 'bg-emerald-600 text-white' : 'bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700'} text-xs font-bold min-h-[40px]">${done ? '100%' : 'Completar'}</button>
+                </div>
+              </div>
+            `;
+          } else if (h.type === 'clean') {
+            controlsHtml = `
+              <div class="flex items-center gap-2 w-full sm:w-auto">
+                <button type="button" data-action="clean-ok" data-id="${h.id}"
+                  class="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl text-xs font-semibold transition min-h-[44px] flex items-center justify-center gap-1.5 ${done ? 'bg-emerald-600 text-white' : 'bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700'}">
+                  <i data-lucide="check" class="w-4 h-4"></i>
+                  <span>Cumpri</span>
+                </button>
+                <button type="button" data-action="clean-slip" data-id="${h.id}"
+                  class="px-3 py-2.5 rounded-xl text-xs font-semibold transition min-h-[44px] flex items-center justify-center gap-1 ${isSlip ? 'bg-rose-600 text-white' : 'bg-rose-950/40 hover:bg-rose-900/50 text-rose-300 border border-rose-500/30'}">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                  <span>Furei (-${h.penalty} XP)</span>
+                </button>
+              </div>
+            `;
+          }
+
+          return `
+            <div class="rounded-2xl border p-4 transition ${cardStyle} flex flex-col justify-between gap-3">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-start gap-3">
+                  <div class="w-10 h-10 rounded-xl ${done ? 'bg-emerald-500/20 text-emerald-400' : isSlip ? 'bg-rose-500/20 text-rose-400' : 'bg-gray-800 text-gray-400'} flex items-center justify-center shrink-0">
+                    <i data-lucide="${h.icon}" class="w-5 h-5"></i>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-sm sm:text-base text-white">${h.name}</h3>
+                    <p class="text-xs text-gray-400 mt-0.5">${h.desc}</p>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-lg bg-gray-800 text-emerald-300 text-xs font-bold shrink-0">+${h.xp} XP</span>
+              </div>
+              <div class="flex items-center justify-end">${controlsHtml}</div>
+            </div>
+          `;
+        }).join('');
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function renderStats() {
+        const entries = Object.entries(state.days);
+        let perfectDays = 0;
+        let studyHours = 0;
+        let waterLiters = 0;
+
+        entries.forEach(([dt, d]) => {
+          if (d.claimed && computeDayMetrics(dt).isPerfect) perfectDays++;
+          studyHours += Number(d.habits.study_3h) || 0;
+          waterLiters += Number(d.habits.water_3l) || 0;
+        });
+
+        document.getElementById('weekly-summary-card').innerHTML = buildWeeklyReportHtml(currentDate, false);
+        document.getElementById('kpi-perfect-days').textContent = String(perfectDays);
+        document.getElementById('kpi-best-streak').textContent = `${state.bestStreak}d`;
+        document.getElementById('kpi-study-hours').textContent = `${studyHours.toFixed(1).replace('.0', '')}h`;
+        document.getElementById('kpi-water-liters').textContent = `${waterLiters.toFixed(1).replace('.0', '')}L`;
+
+        // 14-day chart
+        const labels = [];
+        const dataVals = [];
+        for (let i = 13; i >= 0; i--) {
+          const dt = shiftDate(getTodayISO(), -i);
+          const parts = dt.split('-');
+          labels.push(`${parts[2]}/${parts[1]}`);
+          dataVals.push(state.days[dt] ? computeDayMetrics(dt).pct : 0);
+        }
+
+        const ctx = document.getElementById('consistency-chart').getContext('2d');
+        if (chartInstance) chartInstance.destroy();
+        chartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: '% Concluído',
+              data: dataVals,
+              backgroundColor: dataVals.map(v => v >= 100 ? '#10B981' : v >= 75 ? '#06B6D4' : '#374151'),
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: c => `${c.parsed.y}% das missões` } }
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                max: 100,
+                ticks: { color: '#9CA3AF', callback: v => v + '%' },
+                grid: { color: 'rgba(55,65,81,0.35)' }
+              },
+              x: {
+                ticks: { color: '#9CA3AF' },
+                grid: { display: false }
+              }
+            }
+          }
+        });
+
+        // Habit breakdown
+        const breakdownEl = document.getElementById('habit-breakdown');
+        const totalRecorded = Math.max(1, entries.length);
+        breakdownEl.innerHTML = HABITS.map(h => {
+          let hits = 0;
+          let applicable = 0;
+          entries.forEach(([, d]) => {
+            if (d.mode === 'weekend' && h.weekdayOnly) return;
+            applicable++;
+            if (isHabitDone(h, d.habits[h.id])) hits++;
+          });
+          const denom = Math.max(1, applicable);
+          const pct = entries.length === 0 ? 0 : Math.round((hits / denom) * 100);
+          return `
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-gray-200 font-medium">${h.name}</span>
+                <span class="text-gray-400">${hits}/${applicable} dias (${pct}%)</span>
+              </div>
+              <div class="w-full h-2 bg-gray-900 rounded-full overflow-hidden border border-gray-800">
+                <div class="h-full bg-emerald-500 rounded-full transition-all" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderStore() {
+        document.getElementById('store-coins-balance').textContent = `${state.coins} moedas`;
+        const rewardsEl = document.getElementById('rewards-list');
+        rewardsEl.innerHTML = state.rewards.map(r => {
+          const canBuy = state.coins >= r.cost;
+          return `
+            <div class="rounded-2xl border border-gray-800 bg-gray-900/70 p-4 flex items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-bold text-white">${r.name}</h3>
+                <span class="text-xs font-semibold text-yellow-400 inline-flex items-center gap-1 mt-1">
+                  <i data-lucide="coins" class="w-3.5 h-3.5"></i>
+                  ${r.cost} moedas
+                </span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" data-action="buy-reward" data-id="${r.id}" ${canBuy ? '' : 'disabled'}
+                  class="px-3.5 py-2 rounded-xl text-xs font-bold transition min-h-[40px] ${canBuy ? 'bg-amber-500 hover:bg-amber-400 text-gray-950' : 'bg-gray-800 text-gray-500 cursor-not-allowed'}">
+                  Resgatar
+                </button>
+                <button type="button" data-action="del-reward" data-id="${r.id}" aria-label="Remover recompensa"
+                  class="p-2 rounded-xl bg-gray-800 hover:bg-rose-950/60 text-gray-400 hover:text-rose-300 transition min-h-[40px] min-w-[40px] flex items-center justify-center">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const badgesEl = document.getElementById('badges-grid');
+        badgesEl.innerHTML = BADGES.map(b => {
+          const unlocked = state.unlockedBadges.includes(b.id);
+          return `
+            <div class="rounded-2xl border p-4 ${unlocked ? 'border-amber-500/40 bg-amber-950/15' : 'border-gray-800 bg-gray-900/40 opacity-60'} flex items-start gap-3">
+              <div class="w-10 h-10 rounded-xl ${unlocked ? 'bg-amber-500/20 text-amber-300' : 'bg-gray-800 text-gray-500'} flex items-center justify-center shrink-0">
+                <i data-lucide="${b.icon}" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-white">${b.name}</h3>
+                <p class="text-xs text-gray-400 mt-0.5">${b.desc}</p>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function renderAll() {
+        renderHeader();
+        if (activeTab === 'today') renderToday();
+        if (activeTab === 'stats') renderStats();
+        if (activeTab === 'store') renderStore();
+      }
+
+      // Tab switching
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+          document.getElementById(`tab-${activeTab}`).classList.remove('hidden');
+          renderAll();
+        });
+      });
+
+      // Date navigation
+      document.getElementById('prev-day-btn').addEventListener('click', () => {
+        currentDate = shiftDate(currentDate, -1);
+        renderToday();
+      });
+      document.getElementById('next-day-btn').addEventListener('click', () => {
+        currentDate = shiftDate(currentDate, 1);
+        renderToday();
+      });
+      document.getElementById('date-picker').addEventListener('change', (e) => {
+        if (e.target.value) {
+          currentDate = e.target.value;
+          renderToday();
+        }
+      });
+      document.getElementById('today-jump-btn').addEventListener('click', () => {
+        currentDate = getTodayISO();
+        renderToday();
+      });
+      document.getElementById('toggle-mode-btn').addEventListener('click', () => {
+        const dayRec = ensureDayRecord(currentDate);
+        dayRec.mode = dayRec.mode === 'weekday' ? 'weekend' : 'weekday';
+        saveState();
+        renderToday();
+        showToast(`Modo alterado para ${dayRec.mode === 'weekday' ? 'Dia de Semana' : 'Final de Semana'}.`, 'cyan');
+      });
+
+      // Habits grid delegation
+      document.getElementById('habits-grid').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+        const dayRec = ensureDayRecord(currentDate);
+        const habit = HABITS.find(h => h.id === id);
+        if (!habit) return;
+
+        if (action === 'toggle-bool') {
+          dayRec.habits[id] = !dayRec.habits[id];
+        } else if (action === 'step-inc') {
+          const cur = Number(dayRec.habits[id]) || 0;
+          dayRec.habits[id] = Math.min(habit.target, Number((cur + habit.step).toFixed(2)));
+        } else if (action === 'step-dec') {
+          const cur = Number(dayRec.habits[id]) || 0;
+          dayRec.habits[id] = Math.max(0, Number((cur - habit.step).toFixed(2)));
+        } else if (action === 'step-max') {
+          dayRec.habits[id] = (Number(dayRec.habits[id]) || 0) >= habit.target ? 0 : habit.target;
+        } else if (action === 'clean-ok') {
+          dayRec.habits[id] = dayRec.habits[id] === true ? null : true;
+        } else if (action === 'clean-slip') {
+          dayRec.habits[id] = dayRec.habits[id] === 'slip' ? null : 'slip';
+          if (dayRec.habits[id] === 'slip') {
+            showToast(`Deslize registrado em ${habit.name} (-${habit.penalty} XP ao consolidar).`, 'rose');
+          }
+        }
+
+        saveState();
+        renderToday();
+      });
+
+      // Claim / Consolidate Day
+      document.getElementById('claim-day-btn').addEventListener('click', () => {
+        const dayRec = ensureDayRecord(currentDate);
+        const metrics = computeDayMetrics(currentDate);
+
+        if (dayRec.claimed) {
+          // Recalculate difference if user edited a claimed day
+          const diffXp = metrics.netXp - dayRec.claimedXp;
+          const diffCoins = metrics.coinsEarned - dayRec.claimedCoins;
+          state.totalXp = Math.max(0, state.totalXp + diffXp);
+          state.coins = Math.max(0, state.coins + diffCoins);
+          dayRec.claimedXp = metrics.netXp;
+          dayRec.claimedCoins = metrics.coinsEarned;
+          evaluateBadges();
+          saveState();
+          renderAll();
+          showToast('Dia atualizado e reconsolidado!', 'cyan');
+          return;
+        }
+
+        state.totalXp = Math.max(0, state.totalXp + metrics.netXp);
+        state.coins += metrics.coinsEarned;
+        dayRec.claimed = true;
+        dayRec.claimedXp = metrics.netXp;
+        dayRec.claimedCoins = metrics.coinsEarned;
+
+        if (metrics.pct >= 75) {
+          state.streak += 1;
+          if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+          if (state.streak > 0 && state.streak % 7 === 0 && state.shields < 3) {
+            state.shields += 1;
+            showToast('7 dias seguidos! Você ganhou +1 Escudo de Streak!', 'cyan');
+          }
+          if (metrics.isPerfect && window.confetti) {
+            confetti({ particleCount: 70, spread: 65, origin: { y: 0.7 } });
+          }
+          showToast(`Dia consolidado! +${metrics.netXp} XP e +${metrics.coinsEarned} moedas.`, 'emerald');
+        } else {
+          if (state.streak > 0 && state.shields > 0) {
+            state.shields -= 1;
+            dayRec.usedShield = true;
+            showToast('Abaixo de 75%, mas seu Escudo protegeu o streak!', 'amber');
+          } else {
+            state.streak = 0;
+            showToast(`Dia consolidado (+${metrics.netXp} XP). Meta <75%: streak zerado.`, 'rose');
+          }
+        }
+
+        evaluateBadges();
+        saveState();
+        renderAll();
+      });
+
+      // Store actions
+      document.getElementById('rewards-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+
+        if (action === 'buy-reward') {
+          const rew = state.rewards.find(r => r.id === id);
+          if (!rew || state.coins < rew.cost) return;
+          state.coins -= rew.cost;
+          saveState();
+          renderAll();
+          showToast(`Recompensa resgatada: "${rew.name}"! Aproveite.`, 'amber');
+        } else if (action === 'del-reward') {
+          state.rewards = state.rewards.filter(r => r.id !== id);
+          saveState();
+          renderStore();
+        }
+      });
+
+      document.getElementById('add-reward-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameEl = document.getElementById('new-reward-name');
+        const costEl = document.getElementById('new-reward-cost');
+        const name = nameEl.value.trim();
+        const cost = parseInt(costEl.value, 10);
+        if (!name || isNaN(cost) || cost < 5) return;
+
+        state.rewards.push({ id: 'rew_' + Date.now(), name, cost });
+        nameEl.value = '';
+        costEl.value = '';
+        saveState();
+        renderStore();
+        showToast('Nova recompensa adicionada à loja!', 'emerald');
+      });
+
+      // Backup & Reset
+      document.getElementById('export-json-btn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `rotina-backup-${getTodayISO()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Backup JSON baixado!', 'cyan');
+      });
+
+      document.getElementById('copy-json-btn').addEventListener('click', () => {
+        const text = JSON.stringify(state, null, 2);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('JSON copiado!', 'cyan')).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('JSON copiado!', 'cyan');
+        } catch (err) {
+          showToast('Não foi possível copiar.', 'rose');
+        }
+        ta.remove();
+      }
+
+      document.getElementById('import-json-input').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (typeof parsed.totalXp !== 'number' || typeof parsed.days !== 'object') {
+              throw new Error('Formato inválido');
+            }
+            state = Object.assign(createDefaultState(), parsed);
+            saveState();
+            renderAll();
+            showToast('Backup importado com sucesso!', 'emerald');
+          } catch (err) {
+            showToast('Arquivo JSON inválido.', 'rose');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('reset-all-btn').addEventListener('click', () => {
+        openModal(
+          'Zerar todo o progresso?',
+          'Isso apagará seu XP, nível, moedas, streak e histórico de dias salvos neste navegador.',
+          () => {
+            state = createDefaultState();
+            saveState();
+            renderAll();
+            showToast('Progresso zerado.', 'rose');
+          }
+        );
+      });
+
+      document.getElementById('modal-cancel').addEventListener('click', closeModal);
+      document.getElementById('modal-confirm').addEventListener('click', () => {
+        if (modalCallback) modalCallback();
+        closeModal();
+      });
+
+      // Init
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
